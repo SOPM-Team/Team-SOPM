@@ -4,6 +4,7 @@
 - Ionut-Marian Sima
 - Gherghe Radu-Andrei
 - Mihai George-Marius
+- Aldea Radu
 
 ## Descriere
 WanderPlan este o aplicatie web interactiva de planificare a calatoriilor care permite utilizatorilor sa isi creeze conturi, sa aleaga destinatii dintr-o lista internationala, sa vizualizeze itinerarii detaliate pe 7 zile cu puncte de interes, imagini de inalta calitate si sa calculeze un buget estimat in timp real pe categorii.
