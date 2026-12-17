@@ -45,7 +45,7 @@ function PoiContent({ country }) {
       </section>
       <div className="wrap" style={{ paddingTop: 40 }}>
         <PoiMap center={center} markers={markers} />
-        <p className="muted" style={{ fontSize: '.8rem', marginTop: 6 }}>Poze: Unsplash / Wikipedia · Hartă: © OpenStreetMap, © CARTO</p>
+        <p className="muted" style={{ fontSize: '.8rem', marginTop: 6 }}>Poze: Unsplash / Wikipedia · Hartă: Google Maps/</p>
       </div>
       <div className="wrap section" style={{ paddingTop: 32 }}>
         {Object.entries(CATS).map(([cat, title]) => (
