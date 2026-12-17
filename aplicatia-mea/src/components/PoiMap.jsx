@@ -1,6 +1,22 @@
-import { useEffect, useRef } from 'react'
-import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
+import { useEffect, useRef, useState } from 'react'
+
+let loader
+// încarcă scriptul Google Maps o singură dată
+function loadGoogleMaps() {
+  if (window.google?.maps) return Promise.resolve(window.google.maps)
+  if (!loader) {
+    loader = new Promise((resolve, reject) => {
+      const key = import.meta.env.VITE_GOOGLE_MAPS_KEY
+      if (!key) return reject(new Error('Lipsește VITE_GOOGLE_MAPS_KEY'))
+      window.initVoyagoMap = () => resolve(window.google.maps)
+      const s = document.createElement('script')
+      s.src = `https://maps.googleapis.com/maps/api/js?key=${key}&callback=initVoyagoMap&loading=async`
+      s.onerror = () => reject(new Error('Scriptul Google Maps nu s-a încărcat'))
+      document.head.append(s)
+    })
+  }
+  return loader
+}
 
 function popupContent(marker) {
   const box = document.createElement('div')
@@ -10,45 +26,73 @@ function popupContent(marker) {
   return box
 }
 
-// Harta Leaflet. `center` = {lat, lon} (țara), `markers` = [{ name, label, lat, lon }]
+// Harta Google. `center` = {lat, lon} (țara), `markers` = [{ name, label, lat, lon }]
 export default function PoiMap({ center, markers }) {
   const elRef = useRef(null)
   const mapRef = useRef(null)
-  const layerRef = useRef(null)
+  const pinsRef = useRef([])
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState('')
 
-  // creăm harta o singură dată și o distrugem la demontare
   useEffect(() => {
-    const map = L.map(elRef.current, { scrollWheelZoom: false }).setView([48, 12], 4)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      subdomains: 'abcd',
-      maxZoom: 19,
-      attribution: '© OpenStreetMap, © CARTO',
-    }).addTo(map)
-    layerRef.current = L.layerGroup().addTo(map)
-    mapRef.current = map
-    return () => {
-      map.remove()
-      mapRef.current = null
-    }
+    let active = true
+    // Google apelează funcția asta dacă respinge cheia
+    window.gm_authFailure = () => setError('Google a respins cheia API')
+    loadGoogleMaps()
+      .then((maps) => {
+        if (!active) return
+        mapRef.current = new maps.Map(elRef.current, { center: { lat: 48, lng: 12 }, zoom: 4 })
+        setReady(true)
+      })
+      .catch((e) => active && setError(e.message))
+    return () => { active = false }
   }, [])
 
   // fără marcaje încă: centrăm pe reperul țării
   useEffect(() => {
-    if (center && !markers.length) mapRef.current?.setView([center.lat, center.lon], 5)
-  }, [center, markers.length])
+    if (!ready || !center || markers.length) return
+    mapRef.current.setCenter({ lat: center.lat, lng: center.lon })
+    mapRef.current.setZoom(5)
+  }, [ready, center, markers.length])
 
   // desenăm marcajele atracțiilor
   useEffect(() => {
+    if (!ready) return
+    const { maps } = window.google
     const map = mapRef.current
-    if (!map) return
-    layerRef.current.clearLayers()
-    markers.forEach((m) => {
-      L.circleMarker([m.lat, m.lon], { radius: 9, color: '#fff', weight: 2, fillColor: '#E4572E', fillOpacity: 1 })
-        .bindPopup(popupContent(m))
-        .addTo(layerRef.current)
+    const info = new maps.InfoWindow()
+    const bounds = new maps.LatLngBounds()
+    pinsRef.current = markers.map((m) => {
+      const position = { lat: m.lat, lng: m.lon }
+      const pin = new maps.Marker({
+        map,
+        position,
+        title: m.name,
+        icon: { path: maps.SymbolPath.CIRCLE, scale: 9, fillColor: '#E4572E', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2 },
+      })
+      pin.addListener('click', () => {
+        info.setContent(popupContent(m))
+        info.open({ map, anchor: pin })
+      })
+      bounds.extend(position)
+      return pin
     })
-    if (markers.length) map.fitBounds(markers.map((m) => [m.lat, m.lon]), { padding: [40, 40], maxZoom: 13 })
-  }, [markers])
+    if (markers.length === 1) {
+      map.setCenter(bounds.getCenter())
+      map.setZoom(13)
+    } else if (markers.length) {
+      map.fitBounds(bounds, 40)
+    }
+    return () => {
+      info.close()
+      pinsRef.current.forEach((p) => p.setMap(null))
+    }
+  }, [ready, markers])
 
-  return <div ref={elRef} className="map" role="region" aria-label="Harta punctelor de interes" />
+  return (
+    <>
+      {error && <p className="muted" role="alert">Harta nu poate fi afișată: {error}.</p>}
+      <div ref={elRef} className="map" role="region" aria-label="Harta punctelor de interes" />
+    </>
+  )
 }
