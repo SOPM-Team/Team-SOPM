@@ -27,6 +27,10 @@ jobs:
         run: npm install
       - name: Construieste versiunea finala
         run: npm run build
+      - name: Construieste versiunea finala
+        run: npm run build
+        env:
+          VITE_GOOGLE_MAPS_KEY: ${{ secrets.VITE_GOOGLE_MAPS_KEY }}
       - name: Incarca fisierele rezultate pentru publicare
         uses: actions/upload-pages-artifact@v3
         with:
